@@ -1,3 +1,4 @@
+import json
 from dataclasses import dataclass
 from uuid import UUID
 
@@ -20,3 +21,10 @@ class Collect:
         if not isinstance(volunteer, str) or not volunteer.strip():
             raise ValueError("Missing, non-string or empty field: volunteer")
         self.volunteer = volunteer.strip()
+
+    def generate_validated_message(self) -> str:
+        validated_payload = {
+            "collect_id": str(self.id),
+            "volunteer": self.volunteer,
+        }
+        return json.dumps(validated_payload)

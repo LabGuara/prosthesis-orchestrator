@@ -84,7 +84,7 @@ All config is done with environment variables in `.env`.
 - `MQTT_LOGS_TOPIC` (comma-separated)
 - `MQTT_QOS`
 - `MQTT_POWER_FEEDBACK_TOPIC`, `MQTT_POWER_FEEDBACK_VALIDATED_TOPIC`
-- `MQTT_COLLECTS_TOPIC`
+- `MQTT_COLLECTS_TOPIC`, `MQTT_COLLECTS_VALIDATED_TOPIC`
 - `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`
 - `LOG_LEVEL`
 
@@ -189,16 +189,23 @@ collect starts, the app names it with a UUID v4 and announces it on `MQTT_COLLEC
 {"collect_id": "8c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f", "volunteer": "Maria Souza"}
 ```
 
-The orchestrator stores it in `collects`. `volunteer` is the name typed in the app, which is not
-unique: the same volunteer can come back for another collect. A malformed announcement
-(missing field, `collect_id` not a UUID, empty `volunteer`) is logged and discarded.
+The orchestrator stores it in `collects` and republishes it, with the same fields, on
+`MQTT_COLLECTS_VALIDATED_TOPIC` (default `prosthesis/collects/validated`). That message is the
+collect's feedback: the app only shows the collect, and only starts sending its `collect_id`,
+once its announcement comes back on this topic, and reports a failure when it does not within
+`collectFeedbackTimeoutSeconds` (10 by default). `volunteer` is the name typed in the app, which
+is not unique: the same volunteer can come back for another collect. A malformed announcement
+(missing field, `collect_id` not a UUID, empty `volunteer`) is logged and discarded, so it is
+never confirmed. Announcing a `collect_id` that is already stored, as the app does when the user
+tries again after a failure, only updates its `volunteer`, and is confirmed again.
 
 The app then sends the `collect_id` with every command it issues while the collect is open;
 the bridge keeps the collect of the command that started a run and reports it on every
 feedback of that run, and the orchestrator links the run to it (`runs.collect_id`). A run
 started outside a collect has `collect_id` `null`. If a run reaches the orchestrator before
-the announcement of its collect, the collect is created without a volunteer (`null`), which
-the announcement fills in if it arrives later.
+the announcement of its collect, which a client that does not wait for the confirmation could
+cause, the collect is created without a volunteer (`null`), which the announcement fills in if
+it arrives later.
 
 A collect starts and ends with its first and last runs (`ended_at` is that of the last run that
 ended):

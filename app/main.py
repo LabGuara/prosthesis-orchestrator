@@ -82,6 +82,8 @@ def main() -> None:
         database_service.insert_collect(collect)
         logging.info("Stored collect id=%s", collect.id)
 
+        publish(settings.mqtt_collects_validated_topic, collect.generate_validated_message())
+
     def handle_sensor_batch(payload: dict) -> None:
         nonlocal warned_no_run
 
